@@ -1,0 +1,35 @@
+name: Publish installer
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "RustDesk build download URL (from Custom Clients > Download)"
+        required: true
+      file:
+        description: "File name to publish"
+        required: true
+        default: drtech-viewer.exe
+        type: choice
+        options:
+          - drtech-viewer.exe
+          - drtech-remote.exe
+          - drtech-connect.exe
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and publish
+        env:
+          URL: ${{ inputs.url }}
+          FILE: ${{ inputs.file }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          case "$URL" in https://rustdesk.com/build/*) ;; *) echo "Bad URL"; exit 1;; esac
+          curl -fsSL -e https://rustdesk.drtechonline.com/ -o "$FILE" "$URL"
+          SIZE=$(stat -c%s "$FILE"); echo "Size: $SIZE"
+          test "$SIZE" -gt 5000000
+          gh release view installers -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create installers -R "$GITHUB_REPOSITORY" -t "DrTech installers" -n "Current DrTech RustDesk installers. Stable links: https://github.com/$GITHUB_REPOSITORY/releases/download/installers/<file>"
+          gh release upload installers "$FILE" --clobber -R "$GITHUB_REPOSITORY"
